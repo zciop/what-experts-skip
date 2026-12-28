@@ -87,6 +87,16 @@ It uses the videos and `cases.json` from the check above, and does a MOCK run wi
 that check had to send still images, add `--media frames`. Each method returns at most three
 questions. The answers are not scored here, so detection results stay not measured.
 
+## Run the technical test
+
+This made-up run checks the whole path, from clips to the decision. It sends nothing and measures nothing:
+
+```
+uv run --project evals python -m evals.bench mock
+```
+
+The rules, pass marks and real steps are in [docs/evaluation.md](docs/evaluation.md).
+
 ## Run the tests
 
 Run each block from the `what-experts-skip` folder.

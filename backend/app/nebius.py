@@ -41,6 +41,14 @@ def _count(value: object) -> int | None:
     return value if type(value) is int and value >= 0 else None
 
 
+def worst_case_usd(settings: Settings, max_tokens: int) -> float:
+    """How a video is counted is not documented, so assume a completely full context."""
+    return (
+        settings.model_context_tokens * settings.price_input_usd_per_million
+        + max_tokens * settings.price_output_usd_per_million
+    ) / 1_000_000
+
+
 class NebiusClient:
     def __init__(
         self,
@@ -96,12 +104,8 @@ class NebiusClient:
         body = json.dumps(payload).encode()
         if len(body) > MAX_BODY_BYTES:
             return CallResult("too_large", error=f"request is {len(body)} bytes")
-        # How a video is counted is not documented, so assume a completely full context.
-        worst_case = (
-            s.model_context_tokens * s.price_input_usd_per_million
-            + max_tokens * s.price_output_usd_per_million
-        ) / 1_000_000
         try:
+            worst_case = worst_case_usd(s, max_tokens)
             call_id = self.ledger.start(purpose, s.nebius_model, self.mock, worst_case)
         except BudgetExceeded as error:
             return CallResult("over_budget", error=str(error))
