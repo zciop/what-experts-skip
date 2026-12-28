@@ -1,0 +1,26 @@
+[
+  {
+    "id": "paper_fold",
+    "video": "paper_fold.mp4",
+    "manual": "Fold both side flaps in. Raise the walls.",
+    "expected_action": "The end of the side flap is tucked inside the pocket.",
+    "expected_start_s": 41.0,
+    "expected_end_s": 45.0
+  },
+  {
+    "id": "part_orientation",
+    "video": "part_orientation.mp4",
+    "manual": "Attach the bracket.",
+    "expected_action": "The bracket is turned so that the notch faces up.",
+    "expected_start_s": 12.0,
+    "expected_end_s": 15.0
+  },
+  {
+    "id": "ingredient_order",
+    "video": "ingredient_order.mp4",
+    "manual": "Mix the ingredients.",
+    "expected_action": "The powder goes in before the water.",
+    "expected_start_s": 5.0,
+    "expected_end_s": 9.0
+  }
+]

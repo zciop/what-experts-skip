@@ -1,4 +1,4 @@
-"""Summarize result files. Usage: python -m wes_evals.summary [results.jsonl]
+"""Summarize result files. Usage: python -m evals.summary [results.jsonl]
 
 Each line is one scored case: {"method": "S", "mock": false, "grounded_hit": true}
 """

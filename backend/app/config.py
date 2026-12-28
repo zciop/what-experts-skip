@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     nebius_base_url: str = "https://api.tokenfactory.nebius.com/v1"
     nebius_model: str = "nvidia/Nemotron-3.5-Super-VL"
     cost_limit_usd: float = Field(default=5.0, ge=0, allow_inf_nan=False)
+    # List prices and context size from the Nebius model page. Change them with the model.
+    price_input_usd_per_million: float = Field(default=0.30, ge=0, allow_inf_nan=False)
+    price_output_usd_per_million: float = Field(default=0.90, ge=0, allow_inf_nan=False)
+    model_context_tokens: int = Field(default=1_048_576, gt=0)
     database_path: Path = Path("data/app.sqlite3")
     ffmpeg_path: str = ""
 

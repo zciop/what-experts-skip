@@ -358,9 +358,10 @@ wheels = [
 [[package]]
 name = "what-experts-skip-backend"
 version = "0.0.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
+    { name = "httpx2" },
     { name = "imageio-ffmpeg" },
     { name = "pydantic-settings" },
     { name = "uvicorn" },
@@ -368,7 +369,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "httpx2" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -376,6 +376,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi" },
+    { name = "httpx2" },
     { name = "imageio-ffmpeg" },
     { name = "pydantic-settings" },
     { name = "uvicorn" },
@@ -383,7 +384,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "httpx2" },
     { name = "pytest" },
     { name = "ruff" },
 ]
