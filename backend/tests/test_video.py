@@ -3,7 +3,8 @@ import subprocess
 import pytest
 
 from app.ffmpeg import find_ffmpeg
-from app.video import VideoError, extract_frames, inspect
+from app.nebius import MAX_VIDEO_URL_CHARS
+from app.video import VideoError, extract_frames, inspect, prepare_clip
 
 
 def make(path, source, *options):
@@ -49,3 +50,28 @@ def test_frame_times_match_the_picture(tmp_path):
         return sum(out.stdout) / len(out.stdout)
 
     assert [brightness(f.path) > 128 for f in frames] == [False, False, True, True]
+
+
+def test_a_heavy_video_becomes_small_enough_for_one_request(tmp_path):
+    source, target = tmp_path / "in.mp4", tmp_path / "out.mp4"
+    noise = "testsrc2=s=1920x1080:r=30:d=125,noise=alls=40:allf=t"
+    make = [find_ffmpeg(), "-v", "error", "-nostdin", "-f", "lavfi", "-i", noise, "-t", "22"]
+    make += ["-f", "lavfi", "-i", "sine", "-shortest", "-metadata", "location=+37.5+127.0/"]
+    subprocess.run([*make, "-preset", "ultrafast", str(source)], check=True, timeout=120)
+    prepare_clip(source, target, 1, 20, only_mp4=True)
+    info = inspect(target)
+    assert info.duration_s == pytest.approx(20, abs=0.2)
+    assert (info.width, info.height) == (1280, 720)
+    # The rate, scaled to two minutes and base64, has to fit the documented limit.
+    assert info.size_bytes * (120 / info.duration_s) * 4 / 3 < MAX_VIDEO_URL_CHARS
+    found = subprocess.run([find_ffmpeg(), "-i", str(target)], capture_output=True, text=True)
+    assert "Audio" not in found.stderr and "location" not in found.stderr
+
+
+def test_a_playlist_is_not_opened(tmp_path):
+    fake = tmp_path / "fake.mp4"
+    fake.write_text("#EXTM3U\n#EXTINF:1,\nhttp://127.0.0.1:9/a.ts\n", encoding="utf-8")
+    with pytest.raises(VideoError):
+        inspect(fake)
+    with pytest.raises(VideoError):
+        prepare_clip(fake, tmp_path / "out.mp4", 0, 5, only_mp4=True)

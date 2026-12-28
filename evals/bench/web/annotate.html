@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Confirm answers</title>
+<link rel="stylesheet" href="/web/common.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1 data-t="title"></h1>
+    <div class="row" role="group" aria-label="Language / 언어">
+      <button lang="en" data-language="en">English</button>
+      <button lang="ko" data-language="ko">한국어</button>
+    </div>
+  </header>
+  <p id="progress"></p>
+  <div class="row">
+    <button id="previous" data-t="previous"></button>
+    <label><span data-t="case"></span> <select id="case"></select></label>
+    <button id="next" data-t="next"></button>
+  </div>
+  <p id="state" role="status"></p>
+  <form id="form" class="pair">
+    <div>
+      <video id="video" controls muted playsinline preload="metadata"></video>
+      <p id="noclip" data-t="noclip" hidden></p>
+      <h2 data-t="preview"></h2>
+      <div id="preview" class="preview"></div>
+      <p class="small" data-t="previewNote"></p>
+    </div>
+    <div>
+      <label for="steps" data-t="steps"></label>
+      <textarea id="steps" rows="7"></textarea>
+      <div id="deletion">
+        <label for="deleted" data-t="deleted"></label>
+        <select id="deleted" style="width:100%"></select>
+        <label for="action" data-t="action"></label>
+        <input id="action" type="text">
+        <label for="allowed" data-t="allowed"></label>
+        <textarea id="allowed" rows="3"></textarea>
+        <label for="start" data-t="time"></label>
+        <div class="row">
+          <input id="start" type="number" min="0" step="0.01">
+          <button type="button" id="setStart" data-t="useNow"></button>
+          <span>–</span>
+          <input id="end" type="number" min="0" step="0.01" aria-label="End">
+          <button type="button" id="setEnd" data-t="useNow"></button>
+          <button type="button" id="play" data-t="play"></button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:1.5rem">
+        <button class="main" id="confirm" data-t="confirm"></button>
+        <button type="button" id="draft" data-t="draft"></button>
+      </div>
+    </div>
+  </form>
+</main>
+<script>
+const words = {
+  en: { title: 'Confirm the answers', previous: 'Previous', next: 'Next', case: 'Case', noclip: 'The clip has not been cut yet.',
+    preview: 'Manual the methods will get', previewNote: 'Check that nothing hints at the deleted step.', steps: 'Complete steps, one per line',
+    deleted: 'Step to delete', action: 'Expected action', allowed: 'Other wordings that count, one per line', time: 'When it happens in the clip (seconds)',
+    useNow: 'Use video time', play: 'Play this part', confirm: 'I checked this. Confirm', draft: 'Save as draft', choose: 'Choose a step',
+    confirmed: 'Confirmed by a person', waiting: 'Not checked by a person. This case is not used in the test.', tool: 'The draft was written by a tool.',
+    of: 'confirmed', normalNote: 'Normal case: write every action that is needed. Nothing is deleted.', unsaved: 'You have changes that are not saved. Leave them?', deleted_: 'deletion', normal: 'normal', habit: 'habit' },
+  ko: { title: '정답 확인', previous: '이전', next: '다음', case: '사례', noclip: '아직 자른 영상이 없습니다.',
+    preview: '모델이 받을 설명서', previewNote: '지운 단계를 짐작하게 하는 흔적이 없는지 확인해 주세요.', steps: '완전한 단계, 한 줄에 하나씩',
+    deleted: '지울 단계', action: '정답 행동', allowed: '맞다고 볼 다른 표현, 한 줄에 하나씩', time: '영상에서 일어나는 시각(초)',
+    useNow: '영상 시각 넣기', play: '이 구간 재생', confirm: '확인했습니다', draft: '초안으로 저장', choose: '단계를 고르세요',
+    confirmed: '사람 확인 완료', waiting: '사람 확인 전입니다. 이 사례는 평가에 쓰지 않습니다.', tool: '도구가 쓴 초안입니다.',
+    of: '확인됨', normalNote: '정상 사례입니다. 필요한 행동을 모두 적어 주세요. 지우는 단계는 없습니다.', unsaved: '저장하지 않은 내용이 있습니다. 버리고 이동할까요?', deleted_: '삭제', normal: '정상', habit: '습관' },
+}
+</script>
+<script src="/web/common.js"></script>
+<script>
+let rows = [], index = 0, dirty = false, message = ''
+const lines = id => $(id).value.split('\n').map(s => s.trim()).filter(Boolean)
+const number = id => $(id).value === '' ? null : Number($(id).value)
+
+function preview() {
+  const steps = lines('steps'), chosen = $('deleted').value
+  $('deleted').replaceChildren(new Option(t('choose'), ''), ...steps.map((s, i) => new Option(s, i)))
+  $('deleted').value = chosen !== '' && Number(chosen) < steps.length ? chosen : ''
+  $('preview').textContent = steps.filter((_, i) => String(i) !== $('deleted').value || rows[index].item.kind !== 'deleted').join('\n')
+}
+
+function status() {
+  const row = rows[index], a = row.annotation, box = $('state')
+  $('progress').textContent = `${rows.filter(r => r.annotation.confirmed).length} / ${rows.length} ${t('of')}`
+  const parts = [a.confirmed ? t('confirmed') : t('waiting')]
+  if (!a.confirmed && a.drafted_by === 'tool') parts.push(t('tool'))
+  if (row.item.kind === 'normal') parts.push(t('normalNote'))
+  if (message) parts.push(message)
+  box.textContent = parts.join(' ')
+  $('case').replaceChildren(...rows.map((r, i) => new Option(`${r.annotation.confirmed ? '✓' : '○'} ${r.item.case_id} (${t(r.item.kind === 'deleted' ? 'deleted_' : r.item.kind)})`, i)))
+  $('case').value = index
+  $('previous').disabled = index === 0
+  $('next').disabled = index === rows.length - 1
+}
+
+function open(i) {
+  index = i; dirty = false; message = ''
+  const { item, annotation: a, has_clip } = rows[i]
+  $('video').hidden = !has_clip; $('noclip').hidden = has_clip
+  if (has_clip) $('video').src = `/video/${item.case_id}`; else $('video').removeAttribute('src')
+  $('steps').value = a.steps.join('\n')
+  $('deletion').hidden = item.kind !== 'deleted'
+  $('deleted').replaceChildren(...a.steps.map((s, n) => new Option(s, n)))
+  $('deleted').value = a.deleted ?? ''
+  $('action').value = a.answer_action
+  $('allowed').value = a.allowed.join('\n')
+  $('start').value = a.answer_start_s ?? ''
+  $('end').value = a.answer_end_s ?? ''
+  preview(); status()
+}
+
+function go(i) {
+  if (dirty && !confirm(t('unsaved'))) { $('case').value = index; return }
+  open(i)
+}
+
+async function save(confirmed) {
+  const { item } = rows[index], del = item.kind === 'deleted'
+  const body = { case_id: item.case_id, steps: lines('steps'), deleted: del && $('deleted').value !== '' ? Number($('deleted').value) : null,
+    answer_action: del ? $('action').value : '', allowed: del ? lines('allowed') : [], answer_start_s: del ? number('start') : null,
+    answer_end_s: del ? number('end') : null, drafted_by: rows[index].annotation.drafted_by, confirmed }
+  try {
+    rows = await send(`/api/annotations/${item.case_id}`, { method: 'PUT', body: JSON.stringify(body) })
+    dirty = false; message = ''
+    if (confirmed && index < rows.length - 1) open(index + 1); else status()
+  } catch (error) { message = error.message; status() }
+}
+
+$('form').oninput = () => { dirty = true; preview() }
+$('form').onsubmit = event => { event.preventDefault(); save(true) }
+$('draft').onclick = () => save(false)
+$('setStart').onclick = () => { $('start').value = $('video').currentTime.toFixed(2); dirty = true }
+$('setEnd').onclick = () => { $('end').value = $('video').currentTime.toFixed(2); dirty = true }
+$('play').onclick = () => {
+  const v = $('video'), end = number('end')
+  v.currentTime = number('start') ?? 0
+  v.ontimeupdate = () => { if (end !== null && v.currentTime >= end) { v.pause(); v.ontimeupdate = null } }
+  v.play().catch(() => {})
+}
+$('previous').onclick = () => go(index - 1)
+$('next').onclick = () => go(index + 1)
+$('case').onchange = () => go(Number($('case').value))
+languages(() => { if (rows.length) { preview(); status() } })
+translate()
+send('/api/cases').then(data => { rows = data; if (rows.length) open(0) }).catch(error => { $('state').textContent = error.message })
+</script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Judge questions</title>
+<link rel="stylesheet" href="/web/common.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1 data-t="title"></h1>
+    <div class="row" role="group" aria-label="Language / 언어">
+      <button lang="en" data-language="en">English</button>
+      <button lang="ko" data-language="ko">한국어</button>
+    </div>
+  </header>
+  <p id="mock" class="mock" data-t="mock" hidden></p>
+  <p id="progress" role="status"></p>
+  <p id="error" role="alert"></p>
+  <div id="work" class="pair" hidden>
+    <div>
+      <video id="video" controls muted playsinline preload="metadata"></video>
+      <div class="row" id="times"></div>
+      <h2 data-t="manual"></h2>
+      <div id="manual" class="preview"></div>
+    </div>
+    <div>
+      <h2 data-t="question"></h2>
+      <p id="question" class="question"></p>
+      <p id="action"></p>
+      <div id="answer">
+        <h2 data-t="expected"></h2>
+        <p id="expected"></p>
+        <p id="allowed" class="small"></p>
+      </div>
+      <div id="needlessBox">
+        <label for="needless" id="needlessLabel"></label>
+        <input id="needless" type="number" min="0" max="20" value="0">
+      </div>
+      <h2 id="ask"></h2>
+      <div class="row" id="buttons"></div>
+    </div>
+  </div>
+</main>
+<script>
+const words = {
+  en: { title: 'Judge the questions', mock: 'MOCK. Made-up answers. Nothing here is measured.', manual: 'Manual the model got', question: 'Question to judge',
+    expected: 'Expected action', allowed: 'Also counts: ', phase_action: 'Part 1 of 2: is it the right action?', phase_time: 'Part 2 of 2: does the video show it at this time?',
+    left: 'left', done: 'Everything is judged. Close this program to see the counts.',
+    askHit: 'Does this ask about the expected action, with the right object and condition?', askNormal: 'Save the number of needless actions',
+    askTime: 'Can you see the expected action at the reported time?', yes: 'Yes', no: 'No', save: 'Save',
+    needlessDeleted: 'Other actions in this question that need no question', needlessNormal: 'Needless actions in this question. The manual is complete, so usually 1. If it asks about two actions, 2.',
+    reported: 'Play reported time', expectedTime: 'Play expected time' },
+  ko: { title: '질문 판정', mock: 'MOCK. 만들어 낸 응답입니다. 측정된 결과가 아닙니다.', manual: '모델이 받은 설명서', question: '판정할 질문',
+    expected: '정답 행동', allowed: '이것도 맞음: ', phase_action: '1부: 행동이 맞는지 봅니다.', phase_time: '2부: 제시한 시각에 영상에서 보이는지 봅니다.',
+    left: '개 남음', done: '모두 판정했습니다. 프로그램을 끄면 집계가 나옵니다.',
+    askHit: '정답 행동을 물었나요? 대상과 핵심 조건도 맞아야 합니다.', askNormal: '불필요한 행동 수를 저장하세요',
+    askTime: '제시한 시각의 장면에서 정답 행동이 보이나요?', yes: '예', no: '아니요', save: '저장',
+    needlessDeleted: '이 질문에 섞인 다른 불필요한 행동 수', needlessNormal: '이 질문의 불필요한 행동 수. 설명서가 완전하므로 보통 1이고, 두 행동을 물으면 2입니다.',
+    reported: '제시한 시각 재생', expectedTime: '정답 시각 재생' },
+}
+</script>
+<script src="/web/common.js"></script>
+<script>
+let state
+function button(text, onclick, main) {
+  const b = document.createElement('button')
+  b.textContent = text; b.onclick = onclick; if (main) b.className = 'main'
+  return b
+}
+function playAt([start, end]) {
+  const v = $('video')
+  v.currentTime = Math.max(0, start - 1)
+  v.ontimeupdate = () => { if (v.currentTime >= end + 1) { v.pause(); v.ontimeupdate = null } }
+  v.play().catch(() => {})
+}
+function draw() {
+  if (!state) return
+  const c = state.current
+  $('mock').hidden = !state.mock
+  $('work').hidden = !c
+  $('progress').textContent = c ? `${t('phase_' + state.phase)} ${state.left} / ${state.total} ${t('left')}` : t('done')
+  if (!c) return
+  const src = `/video/${c.case_id}`
+  if ($('video').getAttribute('src') !== src) $('video').src = src
+  $('manual').textContent = c.steps.filter((_, i) => i !== c.deleted).join('\n')
+  $('question').textContent = c.question
+  $('action').textContent = `${c.object}: ${c.action}`
+  const deleted = c.kind === 'deleted', timing = state.phase === 'time'
+  $('answer').hidden = !deleted
+  $('expected').textContent = c.answer_action
+  $('allowed').textContent = c.allowed.length ? t('allowed') + c.allowed.join(' / ') : ''
+  $('needlessBox').hidden = timing
+  $('needlessLabel').textContent = t(deleted ? 'needlessDeleted' : 'needlessNormal')
+  $('ask').textContent = t(timing ? 'askTime' : deleted ? 'askHit' : 'askNormal')
+  $('times').replaceChildren(...(timing ? [button(t('reported'), () => playAt(c.time)), button(t('expectedTime'), () => playAt(c.answer_time))] : []))
+  const field = timing ? 'grounded' : 'hit'
+  $('buttons').replaceChildren(...(timing || deleted
+    ? [button(t('yes'), () => judge({ [field]: true })), button(t('no'), () => judge({ [field]: false }))]
+    : [button(t('save'), () => judge({}), true)]))
+}
+function reset() { $('needless').value = state.current && state.current.kind !== 'deleted' ? 1 : 0 }
+async function judge(body) {
+  try {
+    state = await send(`/api/judgements/${state.current.item_id}`, { method: 'POST', body: JSON.stringify({ needless: Number($('needless').value), ...body }) })
+    $('error').textContent = ''; reset(); draw()
+  } catch (error) { $('error').textContent = error.message }
+}
+languages(draw)
+translate()
+send('/api/next').then(data => { state = data; reset(); draw() }).catch(error => { $('error').textContent = error.message })
+</script>
+</body>
+</html>

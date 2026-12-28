@@ -28,25 +28,26 @@ class Frame:
     path: Path
 
 
-def _run(args: list[str], ffmpeg: str) -> subprocess.CompletedProcess[str]:
+def _run(args: list[str], ffmpeg: str, timeout_s: float = 180) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [find_ffmpeg(ffmpeg), "-hide_banner", "-nostdin", *args],
         capture_output=True,
         encoding="utf-8",
         errors="replace",
-        timeout=180,
+        timeout=timeout_s,
         check=False,
     )
 
 
-def inspect(path: Path, ffmpeg: str = "") -> VideoInfo:
-    """Read the basic facts of an MP4 and refuse anything longer than two minutes."""
+def probe(path: Path, ffmpeg: str = "") -> VideoInfo:
+    """Read the basic facts of an MP4 of any length."""
     if not path.is_file():
         raise VideoError("video file not found")
     if path.suffix.lower() != ".mp4":
         raise VideoError("the video must be an MP4 file")
     # With no output file ffmpeg prints the stream details and exits with an error code.
-    log = _run(["-i", str(path)], ffmpeg).stderr
+    # Naming the format stops ffmpeg from opening a playlist that points somewhere else.
+    log = _run(["-f", "mov", "-i", str(path)], ffmpeg).stderr
     duration = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", log)
     stream = re.search(r"Stream #.*?Video: (\w+).*", log)
     size = re.search(r"\b(\d{2,5})x(\d{2,5})\b", stream[0]) if stream else None
@@ -55,12 +56,46 @@ def inspect(path: Path, ffmpeg: str = "") -> VideoInfo:
         raise VideoError("the file has no readable video")
     hours, minutes, seconds = duration.groups()
     duration_s = int(hours) * 3600 + int(minutes) * 60 + float(seconds)
-    if duration_s > MAX_DURATION_S:
-        raise VideoError(f"the video is {duration_s:.1f} s long; the limit is {MAX_DURATION_S} s")
     width, height = int(size[1]), int(size[2])
     if re.search(r"rotation of -?(90|270)\b", log):
         width, height = height, width
     return VideoInfo(duration_s, width, height, float(fps[1]), path.stat().st_size, stream[1])
+
+
+def inspect(path: Path, ffmpeg: str = "") -> VideoInfo:
+    """Read the basic facts of an MP4 and refuse anything longer than two minutes."""
+    info = probe(path, ffmpeg)
+    if info.duration_s > MAX_DURATION_S:
+        raise VideoError(
+            f"the video is {info.duration_s:.1f} s long; the limit is {MAX_DURATION_S} s"
+        )
+    return info
+
+
+def prepare_clip(
+    source: Path, target: Path, start_s: float, length_s: float, ffmpeg: str = "", only_mp4=False
+) -> None:
+    """Save a part of a video as an MP4 that browsers can play and one request can hold.
+
+    Two minutes at 620 kbit/s are about 9.3 MB, or 12.4 million characters in base64. Sound,
+    location and other file details are removed.
+    """
+    target.parent.mkdir(parents=True, exist_ok=True)
+    partial = target.with_suffix(".part.mp4")
+    args = ["-v", "error", "-y", *(["-f", "mov"] if only_mp4 else [])]
+    args += ["-ss", str(start_s), "-i", str(source), "-t", str(min(length_s, MAX_DURATION_S))]
+    args += ["-map", "0:v:0", "-map_metadata", "-1", "-map_chapters", "-1"]
+    args += ["-vf", "scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease"]
+    args[-1] += ":force_divisible_by=2,fps='min(30,source_fps)'"
+    args += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-pix_fmt", "yuv420p"]
+    args += ["-maxrate", "620k", "-bufsize", "620k", "-movflags", "+faststart", str(partial)]
+    try:
+        result = _run(args, ffmpeg, 600)
+        if result.returncode != 0:
+            raise VideoError("the video could not be converted")
+        partial.replace(target)
+    finally:
+        partial.unlink(missing_ok=True)
 
 
 def extract_frames(
