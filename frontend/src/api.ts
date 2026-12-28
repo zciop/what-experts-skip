@@ -40,13 +40,18 @@ export type Task = {
 /** The message is a short code from the server, or "offline". */
 export class ApiError extends Error {}
 
-export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function call<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  extra: Record<string, string> = {},
+): Promise<T> {
   const file = body instanceof Blob
   let response: Response
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined || file ? undefined : { 'Content-Type': 'application/json' },
+      headers: body === undefined || file ? extra : { 'Content-Type': 'application/json', ...extra },
       body: body === undefined ? undefined : file ? body : JSON.stringify(body),
     })
   } catch {

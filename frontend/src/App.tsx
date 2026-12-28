@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Author } from './Author'
+import { Grade } from './Grade'
+import { Guide } from './Guide'
 import { LanguageContext } from './language'
 import { Register } from './Register'
+import { Study } from './Study'
 import { text, type Language } from './text'
+import { Trial } from './Trial'
 
 const SAVED = 'language'
 
@@ -65,6 +69,14 @@ export default function App() {
         {offline && <p role="alert">{t.errors.offline}</p>}
         {page === 'task' && id ? (
           <Author key={id} id={id} />
+        ) : page === 'guide' && id ? (
+          <Guide key={id} id={id} />
+        ) : page === 'trial' && id ? (
+          <Trial key={id} code={id} />
+        ) : page === 'study' && id ? (
+          <Study key={id} id={id} />
+        ) : page === 'grade' && id ? (
+          <Grade key={id} id={id} />
         ) : (
           <>
             {mock && <p className="mock">{t.register.mock}</p>}
