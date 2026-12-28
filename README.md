@@ -71,6 +71,22 @@ The video itself is sent first. If the API refuses or ignores it, the program se
 images with time labels instead and records that. Use `--input video` or `--input frames` to
 choose one. Results, with the model's original answers, are saved in `evals/results/pilot/`.
 
+## Compare the three methods
+
+This runs three ways of finding missing actions once on each of the same three videos:
+
+- `text_only`: the manual alone
+- `S`: the video and the manual in one request
+- `D`: the video first, then a comparison with the manual, then a second look at each candidate
+
+```
+uv run --project evals python -m evals.compare
+```
+
+It uses the videos and `cases.json` from the check above, and does a MOCK run without them. If
+that check had to send still images, add `--media frames`. Each method returns at most three
+questions. The answers are not scored here, so detection results stay not measured.
+
 ## Run the tests
 
 Run each block from the `what-experts-skip` folder.
