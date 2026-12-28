@@ -1,0 +1,63 @@
+{
+  "title": "Paper tray (MOCK example)",
+  "success_rule": "The sides stay up when you let go.",
+  "manual": "Put the sheet on the table with the long side facing you.\nFold it in half and open it again.\nFold both long edges to the middle line.\nFold the corners in and lift the sides.\nFold the end flaps over the rim.",
+  "duration_s": 15.0,
+  "answered_at": "2026-12-28T00:00:00.000+00:00",
+  "result": {
+    "method": "S",
+    "status": "ok",
+    "mock": true,
+    "model": "MOCK",
+    "observations": [
+      {
+        "observation_id": "o1",
+        "start_ms": 3000,
+        "end_ms": 5000,
+        "object": "[MOCK] paper",
+        "action": "runs a fingernail along the fold",
+        "before": "soft fold",
+        "after": "sharp fold",
+        "visibility": "visible"
+      },
+      {
+        "observation_id": "o2",
+        "start_ms": 9000,
+        "end_ms": 11000,
+        "object": "[MOCK] end flap",
+        "action": "tucks the end of the flap under the inner layer",
+        "before": "loose flap",
+        "after": "flap held in place",
+        "visibility": "visible"
+      }
+    ],
+    "candidates": [
+      {
+        "candidate_id": "c1",
+        "observation_id": "o2",
+        "step_id": "s5",
+        "kind": "missing",
+        "object": "[MOCK] end flap",
+        "action": "tucks the end of the flap under the inner layer",
+        "question": "[MOCK] What happens if the end of the flap is not tucked in?",
+        "instruction": "[MOCK] Tuck the end of the flap under the inner layer.",
+        "certainty": "low",
+        "rank": 1
+      },
+      {
+        "candidate_id": "c2",
+        "observation_id": "o1",
+        "step_id": "s2",
+        "kind": "missing",
+        "object": "[MOCK] paper",
+        "action": "runs a fingernail along the fold",
+        "question": "[MOCK] What happens if you do not press the fold flat?",
+        "instruction": "[MOCK] Run a fingernail along the fold.",
+        "certainty": "low",
+        "rank": 2
+      }
+    ],
+    "dropped": [],
+    "calls": []
+  }
+}

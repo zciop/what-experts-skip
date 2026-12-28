@@ -80,6 +80,12 @@ export function Author({ id }: { id: string }) {
       <h1>{task.title}</h1>
       <p>{t.rule(task.success_rule)}</p>
       {task.mock && <p className="mock">{t.mock}</p>}
+      {task.example && <p className="notice">{t.copy}</p>}
+      {!task.mock && task.model && task.answered_at && (
+        <p className="small">
+          {(task.example ? t.savedResult : t.liveResult)(task.model, task.answered_at.slice(0, 10))}
+        </p>
+      )}
       {running && (
         <p role="status" className="notice">
           {t.running}

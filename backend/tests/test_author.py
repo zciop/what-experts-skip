@@ -99,12 +99,12 @@ def test_a_long_video_needs_a_chosen_part(http, videos):
     assert response.status_code == 422
 
 
-def test_bad_uploads_leave_nothing_behind(http, settings, monkeypatch):
+def test_bad_uploads_leave_nothing_behind(http, settings):
     task = http.post("/api/tasks", json=NEW).json()
     url = f"/api/tasks/{task['id']}/video"
     assert http.put(url, content=b"not a video").json()["detail"] == "video_unreadable"
-    monkeypatch.setattr("app.author.MAX_UPLOAD_BYTES", 10)
-    assert http.put(url, content=b"x" * 11).status_code == 413
+    settings.max_upload_mb = 1
+    assert http.put(url, content=b"x" * (1024 * 1024 + 1)).status_code == 413
     assert list(settings.media_folder.iterdir()) == []
     assert http.get(f"/api/tasks/{task['id']}").json()["state"] == "needs_video"
 
@@ -254,7 +254,7 @@ def test_no_question_is_not_a_failure(http, videos, monkeypatch, answer_body, ou
 
 def test_an_interrupted_look_can_be_started_again(http, videos, settings):
     url = register(http, videos["short"])
-    Tasks(settings.database_file).start(url.rsplit("/", 1)[1])
+    Tasks(settings.database_file).start(url.rsplit("/", 1)[1], None)
     assert http.post(f"{url}/analyze").json()["detail"] == "running"
     with TestClient(app):
         assert http.get(url).json()["error"] == "interrupted"

@@ -373,6 +373,6 @@ def test_stills_exist_only_for_scenes_of_the_guide(http, task):
 
 
 def test_no_name_or_contact_field_exists():
-    fields = " ".join(re.findall(r"^    (\w+) ", study_module.SCHEMA, re.M))
+    fields = " ".join(re.findall(r"^    (\w+) ", study_module.STUDY_SCHEMA, re.M))
     for word in ("name", "mail", "phone", "address", "ip"):
         assert word not in fields.split()

@@ -7,7 +7,8 @@ when the action was left out (omission_result) are stored apart and never mixed.
 import json
 import secrets
 import sqlite3
-from datetime import UTC, datetime
+import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
@@ -30,8 +31,11 @@ CREATE TABLE IF NOT EXISTS tasks (
     duration_s REAL,
     state TEXT NOT NULL,
     error TEXT,
-    result TEXT
+    result TEXT,
+    example INTEGER NOT NULL DEFAULT 0,
+    answered_at TEXT
 );
+CREATE TABLE IF NOT EXISTS live_runs (started_at REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS decisions (
     task_id TEXT NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
     candidate_id TEXT NOT NULL,
@@ -118,6 +122,17 @@ class Guide(BaseModel):
     steps: list[GuideStep]
 
 
+class Example(BaseModel):
+    """A finished task that is stored with the program. See app/example.py."""
+
+    title: str
+    success_rule: str
+    manual: str
+    duration_s: float
+    answered_at: str
+    result: EngineResult
+
+
 class Item(BaseModel):
     candidate: Candidate
     clip_ms: tuple[int, int] | None
@@ -139,6 +154,10 @@ class TaskView(BaseModel):
     # ok, no_candidate or not_visible when the state is done.
     outcome: str | None
     mock: bool
+    # A copy of the saved example: the model answered earlier, nothing is sent now.
+    example: bool
+    model: str | None
+    answered_at: str | None
     items: list[Item]
     guide_id: str
     guide_version: int | None
@@ -155,6 +174,11 @@ class Tasks:
         self.database = database
         with connect(database) as db:
             db.executescript(SCHEMA)
+            # Databases from before the saved example do not have these two columns.
+            present = {row[1] for row in db.execute("PRAGMA table_info(tasks)")}
+            for name, kind in (("example", "INTEGER NOT NULL DEFAULT 0"), ("answered_at", "TEXT")):
+                if name not in present:
+                    db.execute(f"ALTER TABLE tasks ADD COLUMN {name} {kind}")
 
     def _row(self, db: sqlite3.Connection, task_id: str) -> sqlite3.Row:
         db.row_factory = sqlite3.Row
@@ -174,13 +198,14 @@ class Tasks:
         return self.view(task_id)
 
     def delete(self, task_id: str) -> str | None:
-        """Delete the task and everything that belongs to it. Returns the video name."""
+        """Delete the task and everything that belongs to it. Returns its own video name."""
         with connect(self.database) as db:
             row = self._row(db, task_id)
             if row["state"] == "running":
                 raise TaskError("running")
             db.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
-            return row["video"]
+            # All copies of the example share one video.
+            return None if row["example"] else row["video"]
 
     def set_video(self, task_id: str, name: str, duration_s: float) -> str | None:
         """Returns the name of the video that was replaced."""
@@ -207,21 +232,86 @@ class Tasks:
         with connect(self.database) as db:
             self._check_open(self._row(db, task_id))
 
-    def start(self, task_id: str) -> None:
+    def copy_example(self, example: "Example", video: str) -> TaskView:
+        """Give a visitor an own copy with the saved questions."""
+        task_id, now = secrets.token_urlsafe(16), _now()
+        with connect(self.database) as db:
+            db.execute(
+                "INSERT INTO tasks (id, guide_id, created_at, title, success_rule, manual,"
+                " consent_at, video, duration_s, state, result, example, answered_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'done', ?, 1, ?)",
+                (
+                    task_id,
+                    secrets.token_urlsafe(16),
+                    now,
+                    example.title,
+                    example.success_rule,
+                    example.manual,
+                    now,
+                    video,
+                    example.duration_s,
+                    example.result.model_dump_json(),
+                    example.answered_at,
+                ),
+            )
+        return self.view(task_id)
+
+    def example_from(self, task_id: str) -> tuple["Example", str]:
+        """The saved form of a finished task, without the raw answers of the model."""
+        with connect(self.database) as db:
+            row = self._row(db, task_id)
+        if row["state"] != "done" or row["example"]:
+            raise TaskError("not_done")
+        result = EngineResult.model_validate_json(row["result"])
+        for call in result.calls:
+            call.raw, call.error = "", None
+        example = Example(
+            title=row["title"],
+            success_rule=row["success_rule"],
+            manual=row["manual"],
+            duration_s=row["duration_s"],
+            answered_at=row["answered_at"],
+            result=result,
+        )
+        return example, row["video"]
+
+    def delete_old(self, days: int) -> list[str]:
+        """Delete example copies after a day and tasks after some days. Returns video names."""
+        now = datetime.now(UTC)
+        day_ago = (now - timedelta(days=1)).isoformat(timespec="milliseconds")
+        limit = (now - timedelta(days=days)).isoformat(timespec="milliseconds") if days else ""
+        with connect(self.database) as db:
+            where = (
+                "state != 'running' AND ((example = 1 AND created_at < ?) OR created_at < ?)"
+                " AND id NOT IN (SELECT task_id FROM studies)"
+            )
+            rows = db.execute(f"SELECT video, example FROM tasks WHERE {where}", (day_ago, limit))
+            names = [name for name, example in rows if name and not example]
+            db.execute(f"DELETE FROM tasks WHERE {where}", (day_ago, limit))
+        return names
+
+    def start(self, task_id: str, live_limit: int | None) -> None:
+        """live_limit is None for MOCK runs, which cost nothing and are not counted."""
         with connect(self.database) as db:
             db.execute("BEGIN IMMEDIATE")
             row = self._row(db, task_id)
             self._check_open(row)
             if row["state"] == "needs_video":
                 raise TaskError("needs_video")
+            if live_limit is not None:
+                now = time.time()
+                db.execute("DELETE FROM live_runs WHERE started_at < ?", (now - 86400,))
+                if db.execute("SELECT COUNT(*) FROM live_runs").fetchone()[0] >= live_limit:
+                    raise TaskError("daily_limit")
+                db.execute("INSERT INTO live_runs VALUES (?)", (now,))
             db.execute("UPDATE tasks SET state = 'running', error = NULL WHERE id = ?", (task_id,))
 
     def finish(self, task_id: str, result: EngineResult | None, error: str | None) -> None:
         saved = result.model_dump_json() if result else None
         with connect(self.database) as db:
             db.execute(
-                "UPDATE tasks SET state = ?, error = ?, result = ? WHERE id = ?",
-                ("failed" if error else "done", error, saved, task_id),
+                "UPDATE tasks SET state = ?, error = ?, result = ?, answered_at = ? WHERE id = ?",
+                ("failed" if error else "done", error, saved, _now(), task_id),
             )
 
     def fail_interrupted(self) -> None:
@@ -331,6 +421,9 @@ class Tasks:
             duration_s=row["duration_s"],
             outcome=result.get("status") if row["state"] == "done" else None,
             mock=result.get("mock", False),
+            example=bool(row["example"]),
+            model=result.get("model"),
+            answered_at=row["answered_at"],
             items=items,
             guide_id=row["guide_id"],
             guide_version=last["version"] if last else None,

@@ -31,11 +31,16 @@ export type Task = {
   duration_s: number | null
   outcome: 'ok' | 'no_candidate' | 'not_visible' | null
   mock: boolean
+  example: boolean
+  model: string | null
+  answered_at: string | null
   items: Item[]
   guide_id: string
   guide_version: number | null
   guide_outdated: boolean
 }
+
+export type Status = { api_key_set: boolean; max_upload_mb: number; task_days: number }
 
 /** The message is a short code from the server, or "offline". */
 export class ApiError extends Error {}
