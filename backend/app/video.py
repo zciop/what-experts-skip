@@ -64,11 +64,18 @@ def inspect(path: Path, ffmpeg: str = "") -> VideoInfo:
 
 
 def extract_frames(
-    path: Path, folder: Path, interval_s: float = 1.0, max_width: int = 768, ffmpeg: str = ""
+    path: Path,
+    folder: Path,
+    interval_s: float = 1.0,
+    max_width: int = 768,
+    ffmpeg: str = "",
+    start_s: float = 0,
+    end_s: float = MAX_DURATION_S,
 ) -> list[Frame]:
-    """Save still images and the exact time of each one."""
+    """Save still images from start_s to end_s and the exact time of each one."""
     folder.mkdir(parents=True, exist_ok=True)
-    chosen = f"select='isnan(prev_selected_t)+gte(t-prev_selected_t,{interval_s - 0.001})'"
+    spaced = f"(isnan(prev_selected_t)+gte(t-prev_selected_t,{interval_s - 0.001}))"
+    chosen = f"select='between(t,{start_s},{end_s})*{spaced}'"
     filters = f"{chosen},scale='min({max_width},iw)':-2,showinfo"
     output = str(folder / "%04d.jpg")
     result = _run(
