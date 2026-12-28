@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ApiError, call, type Change, type Item, type Task } from './api'
 import { useErrorText, useText } from './language'
+import { NewStudy } from './Study'
 
 export function Approve({ task, onTask }: { task: Task; onTask: (task: Task) => void }) {
   const all = useText()
@@ -55,6 +56,14 @@ export function Approve({ task, onTask }: { task: Task; onTask: (task: Task) => 
         {task.guide_version !== null &&
           (task.guide_outdated ? t.outdated : t.published(task.guide_version))}
       </p>
+      {task.guide_version !== null && (
+        <>
+          <p>
+            <a href={`#/guide/${task.guide_id}`}>{t.openGuide}</a>
+          </p>
+          {!task.guide_outdated && <NewStudy task={task} />}
+        </>
+      )}
     </section>
   )
 }

@@ -64,3 +64,34 @@ li[aria-current] { font-weight: 600; }
 article { padding: 0 0 1.5rem; border-bottom: 1px solid var(--line); }
 .new { font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 0.25em; }
 .end { margin-top: 3rem; border-top: 1px solid var(--line); }
+
+.reading { max-width: 40rem; }
+.steps { padding-left: 1.75rem; }
+.steps > li { margin: 1.5rem 0; }
+.steps > li::marker { font-weight: 700; }
+.action { font-size: 1.125rem; }
+.part + .part { margin-top: 1rem; }
+.scene img, .pair > img { display: block; width: 100%; max-height: 60vh; margin: 0.5rem 0; object-fit: contain; background: #000; }
+.finish { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 2rem 0; }
+.finish .main { flex: 1 1 12rem; min-height: 3.5rem; font-weight: 600; }
+legend { padding: 0; font-weight: 600; }
+.links li { margin: 0.5rem 0; }
+.links span { display: inline-block; min-width: 9rem; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.5rem 0.75rem 0.5rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+tbody th { font-weight: 400; }
+figure { margin: 1rem 0; }
+svg { display: block; width: 100%; max-width: 40rem; font-size: 14px; }
+svg text { fill: var(--ink); }
+svg line { stroke: var(--edge); }
+.full { fill: var(--accent); stroke: var(--accent); stroke-width: 2; }
+.hollow { fill: #fff; stroke: var(--accent); stroke-width: 2; }
+.scene img.print-only { display: none; }
+
+@media print {
+  header, button, .no-print, .scene video, .end { display: none !important; }
+  .scene img, .scene img.print-only { display: block; max-height: 6cm; width: auto; max-width: 100%; }
+  .part { break-inside: avoid; }
+  .mock { color: #000; background: none; border: 1px solid #000; }
+}

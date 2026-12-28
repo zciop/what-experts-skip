@@ -7,11 +7,12 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app import author
+from app import author, trials
 from app.author import SettingsNow, get_settings
 from app.config import REPO_ROOT
 from app.db import connect
 from app.ffmpeg import ffmpeg_works
+from app.study import Studies
 from app.tasks import TaskError, Tasks
 
 FRONTEND = REPO_ROOT / "frontend" / "dist"
@@ -21,11 +22,13 @@ FRONTEND = REPO_ROOT / "frontend" / "dist"
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = app.dependency_overrides.get(get_settings, get_settings)()
     Tasks(settings.database_file).fail_interrupted()
+    Studies(settings.database_file).delete_old_photos()
     yield
 
 
 app = FastAPI(title="What Experts Skip", lifespan=lifespan)
 app.include_router(author.router)
+app.include_router(trials.router)
 
 
 @app.exception_handler(LookupError)

@@ -5,8 +5,9 @@ instructions with a video of the same task, asks the author about at most three
 missing actions, and adds only what the author approves.
 
 **Current state: early build.** An author can add a manual and a video, answer the questions
-and approve changes. Without an API key the questions are made up and marked MOCK.
-Detection results: not measured.
+and approve changes. Beginners get a guide for the phone, and a built-in test compares it with
+the original instructions. Without an API key the questions are made up and marked MOCK.
+Detection results and results with beginners: not measured.
 
 ## Requirements
 

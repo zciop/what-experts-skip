@@ -98,6 +98,34 @@ def prepare_clip(
         partial.unlink(missing_ok=True)
 
 
+def still(video: Path, target: Path, time_s: float, ffmpeg: str = "") -> None:
+    """Save one picture of the video."""
+    partial = target.with_suffix(".part.jpg")
+    args = ["-v", "error", "-y", "-ss", str(time_s), "-i", str(video), "-frames:v", "1"]
+    try:
+        _run([*args, "-q:v", "3", str(partial)], ffmpeg)
+        if not partial.is_file():
+            raise VideoError("no picture at this time")
+        partial.replace(target)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
+def clean_photo(data: bytes, ffmpeg: str = "") -> bytes:
+    """Return a new JPEG without location, device or other details. Refuse anything else."""
+    kinds = {b"\xff\xd8\xff": "jpeg_pipe", b"\x89PNG": "png_pipe"}
+    kind = next((k for start, k in kinds.items() if data.startswith(start)), None)
+    if kind is None:
+        raise VideoError("the photo must be a JPEG or PNG file")
+    args = [find_ffmpeg(ffmpeg), "-v", "error", "-f", kind, "-i", "pipe:0", "-map_metadata", "-1"]
+    args += ["-vf", "scale='min(1600,iw)':'min(1600,ih)':force_original_aspect_ratio=decrease"]
+    args += ["-frames:v", "1", "-q:v", "4", "-f", "mjpeg", "pipe:1"]
+    result = subprocess.run(args, input=data, capture_output=True, timeout=60, check=False)
+    if result.returncode != 0 or not result.stdout.startswith(b"\xff\xd8\xff"):
+        raise VideoError("the photo could not be read")
+    return result.stdout
+
+
 def extract_frames(
     path: Path,
     folder: Path,

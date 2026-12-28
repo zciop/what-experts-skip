@@ -11,6 +11,8 @@ def connect(path: Path) -> Iterator[sqlite3.Connection]:
     connection = sqlite3.connect(path)
     try:
         connection.execute("PRAGMA foreign_keys = ON")
+        # Overwrite deleted rows, so withdrawn answers and photos are really gone.
+        connection.execute("PRAGMA secure_delete = ON")
         with connection:
             yield connection
     finally:

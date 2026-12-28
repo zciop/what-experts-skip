@@ -13,6 +13,7 @@ from app.analysis import analyze
 from app.config import Settings
 from app.tasks import Change, Decision, Guide, TaskInput, Tasks, TaskView
 from app.video import MAX_DURATION_S, VideoError, inspect, prepare_clip, probe
+from app.video import still as make_still
 
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 
@@ -46,7 +47,7 @@ def read(task_id: str, tasks: TasksNow) -> TaskView:
 def delete(task_id: str, tasks: TasksNow, settings: SettingsNow) -> None:
     name = tasks.delete(task_id)
     if name:
-        (settings.media_folder / name).unlink(missing_ok=True)
+        delete_media(settings, name)
 
 
 def _convert(
@@ -100,7 +101,7 @@ async def upload_video(
             (media / name).unlink(missing_ok=True)
             raise
     if old:
-        (media / old).unlink(missing_ok=True)
+        delete_media(settings, old)
     return tasks.view(task_id)
 
 
@@ -142,6 +143,34 @@ class GuideView(Guide):
 def guide(guide_id: str, tasks: TasksNow) -> GuideView:
     content, version, video = tasks.guide(guide_id)
     return GuideView(**content.model_dump(), version=version, has_video=bool(video))
+
+
+def still_response(settings: Settings, name: str, guide: Guide, time_ms: int) -> FileResponse:
+    """Only the middle of a scene in the guide, so nobody can make the server cut others."""
+    middles = {sum(p.clip_ms) // 2 for s in guide.steps for p in s.parts if p.clip_ms}
+    if time_ms not in middles:
+        raise LookupError("still")
+    video = settings.media_folder / name
+    picture = video.with_suffix(f".{time_ms}.jpg")
+    if not picture.is_file():
+        make_still(video, picture, time_ms / 1000, settings.ffmpeg_path)
+    return FileResponse(picture, media_type="image/jpeg")
+
+
+def delete_media(settings: Settings, name: str) -> None:
+    video = settings.media_folder / name
+    for path in [video, *settings.media_folder.glob(f"{video.stem}.*.jpg")]:
+        path.unlink(missing_ok=True)
+
+
+@router.get("/guides/{guide_id}/still/{time_ms}")
+def guide_still(
+    guide_id: str, time_ms: int, tasks: TasksNow, settings: SettingsNow
+) -> FileResponse:
+    guide, _, name = tasks.guide(guide_id)
+    if not name:
+        raise LookupError("video")
+    return still_response(settings, name, guide, time_ms)
 
 
 @router.get("/guides/{guide_id}/video")
