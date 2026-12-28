@@ -90,12 +90,14 @@ test('an answer can be given with the keyboard alone', async ({ page }) => {
 })
 
 test('large text in Korean still fits the width', async ({ page }) => {
+  // Set directly, because the security header blocks added style tags.
+  const enlarge = () => page.evaluate(() => void (document.documentElement.style.fontSize = '200%'))
   await register(page)
   await page.getByRole('button', { name: '한국어' }).click()
   await expect(page.getByRole('heading', { name: '질문 1 / 3' })).toBeVisible()
-  await page.addStyleTag({ content: ':root { font-size: 200% }' })
+  await enlarge()
   expect(await fits(page)).toBe(true)
   await page.goto('/')
-  await page.addStyleTag({ content: ':root { font-size: 200% }' })
+  await enlarge()
   expect(await fits(page)).toBe(true)
 })

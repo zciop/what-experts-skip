@@ -57,6 +57,21 @@ jobs:
       - run: npm ci && npm run test:e2e
         working-directory: frontend
 
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: docker build -t app .
+      - name: The page, the example and its video work without a key
+        run: |
+          docker run -d --name app -p 8000:8000 app
+          curl -sf --retry 20 --retry-delay 1 --retry-all-errors localhost:8000/api/status
+          curl -sf localhost:8000/ | grep -q "What Experts Skip"
+          curl -sf localhost:8000/api/example | grep -q question
+          curl -sf -o /dev/null localhost:8000/api/example/video
+          docker exec app grep -E "^Uid:\s+[1-9]" /proc/1/status
+
   private-files:
     runs-on: ubuntu-latest
     timeout-minutes: 5

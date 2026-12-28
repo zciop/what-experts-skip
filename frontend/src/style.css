@@ -21,7 +21,6 @@ h2 { margin: 1.5rem 0 0.75rem; font-size: 1.25rem; }
 h3 { margin: 1.5rem 0 0.25rem; font-size: 1rem; }
 h4 { margin: 0; font-size: 0.875rem; font-weight: 400; color: var(--quiet); }
 p { margin: 0.5rem 0; }
-.tagline { font-size: 1.25rem; }
 .small { font-size: 0.875rem; color: var(--quiet); }
 
 form { max-width: 40rem; }

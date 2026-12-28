@@ -36,6 +36,8 @@ def test_status_without_key(status_for, tmp_path):
         "ffmpeg": True,
         "api_key_set": False,
         "model": "nvidia/Nemotron-3.5-Super-VL",
+        "max_upload_mb": 500,
+        "task_days": 0,
     }
 
 

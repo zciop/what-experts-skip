@@ -1,5 +1,16 @@
 const en = {
+  example: {
+    heading: 'See an example',
+    mock: 'MOCK example: the question is made up and a test picture stands in for the video. A real example is not measured yet.',
+    real: (model: string, day: string) => `Saved real result: ${model} answered this on ${day}. Nothing is sent now.`,
+    explain: (n: number) =>
+      `The author gets ${n === 1 ? 'one question' : `${n} questions`}. Only what the author approves goes into the guide.`,
+    start: 'Answer as the author',
+  },
   register: {
+    own: 'Try it with your own task',
+    limits: (mb: number, days: number) =>
+      `The file can be up to ${mb} MB.${days ? ` Your video and instructions are deleted after ${days} days, unless you start a test with beginners.` : ''}`,
     tagline: 'Finds the steps your instructions leave out, and asks you about them.',
     mock: 'MOCK mode: no API key is set, so the questions will be made up. Nothing is measured.',
     title: 'Task name',
@@ -38,6 +49,9 @@ const en = {
     retry: 'Try again',
     rule: (rule: string) => `Finished correctly when: ${rule}`,
     mock: 'MOCK: these questions are made up. The AI model did not see your video.',
+    copy: 'This is your own copy of the example. It is deleted after a day.',
+    savedResult: (model: string, day: string) => `Saved result from ${model}, ${day}. Nothing is sent now.`,
+    liveResult: (model: string, day: string) => `Live result from ${model}, ${day}.`,
     running: 'Looking at your video. This can take a few minutes. You can close this page and come back to this link.',
     kept: 'Your instructions and video are still here.',
     failed: {
@@ -286,7 +300,9 @@ const en = {
     not_found: 'This page does not exist, or it was deleted.',
     invalid: 'Please check the fields. The instructions need 1 to 60 steps.',
     video_too_long: 'The video is longer than 2 minutes. Cut it and choose it again.',
-    video_too_large: 'The file is larger than 500 MB.',
+    video_too_large: 'The file is too large.',
+    server_full: 'The server has no room for more videos. The example still works.',
+    daily_limit: 'All searches for today are used up, so nothing was sent. The example still works.',
     video_unreadable: 'This file could not be read as an MP4 video.',
     running: 'The search is still running.',
     already_asked: 'The questions for this video already exist.',
@@ -309,7 +325,17 @@ const en = {
 export type Language = 'en' | 'ko'
 
 const ko: typeof en = {
+  example: {
+    heading: '예시 보기',
+    mock: 'MOCK 예시: 만들어 낸 질문이고, 영상 대신 시험용 그림이 나옵니다. 실제 예시는 아직 미측정입니다.',
+    real: (model, day) => `저장된 실제 결과: ${day}에 ${model} 모델이 답했습니다. 지금은 아무것도 보내지 않습니다.`,
+    explain: (n) => `작성자는 질문 ${n}개를 받습니다. 작성자가 승인한 내용만 안내서에 들어갑니다.`,
+    start: '작성자가 되어 답해 보기',
+  },
   register: {
+    own: '내 작업으로 해 보기',
+    limits: (mb, days) =>
+      `파일은 최대 ${mb}MB입니다.${days ? ` 영상과 설명서는 ${days}일 뒤 삭제합니다. 초보자 시험을 시작한 작업은 남겨 둡니다.` : ''}`,
     tagline: '설명서에서 빠진 단계를 찾아 작성자에게 물어봅니다.',
     mock: 'MOCK 모드: API 키가 없어 질문을 만들어 냅니다. 측정된 결과가 아닙니다.',
     title: '작업 이름',
@@ -348,6 +374,9 @@ const ko: typeof en = {
     retry: '다시 시도',
     rule: (rule) => `완성 기준: ${rule}`,
     mock: 'MOCK: 만들어 낸 질문입니다. AI 모델은 영상을 보지 않았습니다.',
+    copy: '예시를 복사한 화면입니다. 하루 뒤 삭제합니다.',
+    savedResult: (model, day) => `저장된 결과: ${model}, ${day}. 지금은 아무것도 보내지 않습니다.`,
+    liveResult: (model, day) => `실시간 결과: ${model}, ${day}.`,
     running: '영상을 살펴보고 있습니다. 몇 분 걸릴 수 있습니다. 화면을 닫았다가 이 링크로 다시 와도 됩니다.',
     kept: '설명서와 영상은 그대로 있습니다.',
     failed: {
@@ -593,7 +622,9 @@ const ko: typeof en = {
     not_found: '없는 화면이거나 삭제된 작업입니다.',
     invalid: '입력한 내용을 확인해 주세요. 설명서는 1~60단계여야 합니다.',
     video_too_long: '영상이 2분보다 깁니다. 잘라서 다시 골라 주세요.',
-    video_too_large: '파일이 500MB보다 큽니다.',
+    video_too_large: '파일이 너무 큽니다.',
+    server_full: '서버에 영상을 더 담을 공간이 없습니다. 예시는 계속 볼 수 있습니다.',
+    daily_limit: '오늘 쓸 수 있는 횟수를 다 써서 아무것도 보내지 않았습니다. 예시는 계속 볼 수 있습니다.',
     video_unreadable: 'MP4 영상으로 읽을 수 없는 파일입니다.',
     running: '아직 찾는 중입니다.',
     already_asked: '이 영상의 질문이 이미 있습니다.',

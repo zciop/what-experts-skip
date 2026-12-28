@@ -13,6 +13,9 @@ const task = {
   duration_s: 6,
   outcome: 'no_candidate',
   mock: false,
+  example: false,
+  model: null,
+  answered_at: null,
   items: [],
   guide_id: 'g',
   guide_version: null,
@@ -73,4 +76,38 @@ test('a wrong link says so', async () => {
   location.hash = '#/task/unknown'
   render(<App />)
   expect(await screen.findByText(/does not exist/)).toBeTruthy()
+})
+
+const saved = {
+  title: 'Tray',
+  success_rule: 'It holds.',
+  steps: [{ step_id: 's1', text: 'Fold.' }],
+  question: 'What if you do not tuck it in?',
+  step_id: 's1',
+  clip_ms: null,
+  questions: 1,
+  mock: false,
+  model: 'some-model',
+  answered_at: '2027-02-01T00:00:00.000+00:00',
+}
+
+test.each([
+  [false, /^Saved real result: some-model answered this on 2027-02-01/],
+  [true, /^MOCK example/],
+])('the example says where its question comes from (mock: %s)', async (mock, message) => {
+  serve({ '/api/status': { api_key_set: true }, '/api/example': { ...saved, mock } })
+  render(<App />)
+  expect(await screen.findByText(message)).toBeTruthy()
+  expect(screen.queryByText(mock ? /^Saved real/ : /^MOCK/)).toBeNull()
+})
+
+test.each([
+  [true, /^Saved result from some-model/],
+  [false, /^Live result from some-model/],
+])('saved and live results are told apart (example: %s)', async (example, message) => {
+  const done = { ...task, example, model: 'some-model', answered_at: saved.answered_at }
+  serve({ '/api/status': { api_key_set: true }, '/api/tasks/a': done })
+  location.hash = '#/task/a'
+  render(<App />)
+  expect(await screen.findByText(message)).toBeTruthy()
 })

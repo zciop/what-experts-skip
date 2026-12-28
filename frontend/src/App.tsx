@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import type { Status } from './api'
 import { Author } from './Author'
+import { Example } from './Example'
 import { Grade } from './Grade'
 import { Guide } from './Guide'
 import { LanguageContext } from './language'
@@ -27,7 +29,7 @@ export default function App() {
   const [language, setLanguage] = useState<Language>(() =>
     localStorage.getItem(SAVED) === 'ko' ? 'ko' : 'en',
   )
-  const [mock, setMock] = useState(false)
+  const [status, setStatus] = useState<Status | null>(null)
   const [offline, setOffline] = useState(false)
   const [page, id] = useRoute()
   const t = text[language]
@@ -41,10 +43,10 @@ export default function App() {
     fetch('/api/status')
       .then((response) => {
         if (!response.ok) throw new Error()
-        return response.json() as Promise<{ api_key_set: boolean }>
+        return response.json() as Promise<Status>
       })
-      .then((status) => {
-        setMock(!status.api_key_set)
+      .then((next) => {
+        setStatus(next)
         setOffline(false)
       })
       .catch(() => setOffline(true))
@@ -79,8 +81,11 @@ export default function App() {
           <Grade key={id} id={id} />
         ) : (
           <>
-            {mock && <p className="mock">{t.register.mock}</p>}
-            <Register mock={mock} />
+            <h1>{t.register.tagline}</h1>
+            <Example />
+            <h2>{t.register.own}</h2>
+            {status && !status.api_key_set && <p className="mock">{t.register.mock}</p>}
+            <Register status={status} />
           </>
         )}
       </main>

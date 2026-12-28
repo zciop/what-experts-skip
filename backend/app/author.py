@@ -1,7 +1,9 @@
 """Everything the author can do. The task id is a secret link, the guide id is for readers."""
 
 import secrets
+import shutil
 import tempfile
+import threading
 from pathlib import Path
 from typing import Annotated
 
@@ -11,11 +13,14 @@ from starlette.concurrency import run_in_threadpool
 
 from app.analysis import analyze
 from app.config import Settings
+from app.study import Studies
 from app.tasks import Change, Decision, Guide, TaskInput, Tasks, TaskView
 from app.video import MAX_DURATION_S, VideoError, inspect, prepare_clip, probe
 from app.video import still as make_still
 
-MAX_UPLOAD_BYTES = 500 * 1024 * 1024
+# Converting a video keeps a processor busy, so only a few run at the same time.
+CONVERTING = threading.BoundedSemaphore(2)
+SPARE_DISK_BYTES = 500 * 1024 * 1024
 
 
 def get_settings() -> Settings:
@@ -33,8 +38,17 @@ TasksNow = Annotated[Tasks, Depends(get_tasks)]
 router = APIRouter(prefix="/api")
 
 
+def clean_up(settings: Settings) -> None:
+    """Delete what is past its time. Runs at the start and when something new is made."""
+    # Creates the tables of the test, which keep their tasks from being deleted.
+    Studies(settings.database_file).delete_old_photos()
+    for name in Tasks(settings.database_file).delete_old(settings.task_days):
+        delete_media(settings, name)
+
+
 @router.post("/tasks", status_code=201)
-def create(new: TaskInput, tasks: TasksNow) -> TaskView:
+def create(new: TaskInput, tasks: TasksNow, settings: SettingsNow) -> TaskView:
+    clean_up(settings)
     return tasks.create(new)
 
 
@@ -54,6 +68,13 @@ def _convert(
     settings: Settings, upload: Path, target: Path, start_s: float, length_s: float | None
 ) -> float:
     """Returns the length of the finished clip."""
+    with CONVERTING:
+        return _convert_now(settings, upload, target, start_s, length_s)
+
+
+def _convert_now(
+    settings: Settings, upload: Path, target: Path, start_s: float, length_s: float | None
+) -> float:
     whole = probe(upload, settings.ffmpeg_path)
     if length_s is None and whole.duration_s > MAX_DURATION_S:
         raise HTTPException(422, "video_too_long")
@@ -78,6 +99,8 @@ async def upload_video(
     tasks.check_open(task_id)
     media = settings.media_folder
     media.mkdir(parents=True, exist_ok=True)
+    if shutil.disk_usage(media).free < SPARE_DISK_BYTES:
+        raise HTTPException(507, "server_full")
     # A new name each time, so a video that is being played is never overwritten.
     name = f"{secrets.token_hex(16)}.mp4"
     with tempfile.TemporaryDirectory(dir=media, ignore_cleanup_errors=True) as folder:
@@ -86,7 +109,7 @@ async def upload_video(
         with upload.open("wb") as file:
             async for chunk in request.stream():
                 size += len(chunk)
-                if size > MAX_UPLOAD_BYTES:
+                if size > settings.max_upload_mb * 1024 * 1024:
                     raise HTTPException(413, "video_too_large")
                 file.write(chunk)
         try:
@@ -114,7 +137,7 @@ def task_video(task_id: str, tasks: TasksNow, settings: SettingsNow) -> FileResp
 def start(
     task_id: str, background: BackgroundTasks, tasks: TasksNow, settings: SettingsNow
 ) -> TaskView:
-    tasks.start(task_id)
+    tasks.start(task_id, settings.live_runs_per_day if settings.has_api_key else None)
     background.add_task(analyze, settings, task_id)
     return tasks.view(task_id)
 

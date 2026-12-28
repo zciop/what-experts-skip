@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from app.db import connect
 from app.tasks import Guide, GuideStep, Part, TaskError, Tasks
 
-SCHEMA = """
+STUDY_SCHEMA = """
 CREATE TABLE IF NOT EXISTS studies (
     id TEXT PRIMARY KEY,
     grader_key TEXT NOT NULL UNIQUE,
@@ -207,7 +207,7 @@ class Studies:
         self.database = database
         Tasks(database)
         with connect(database) as db:
-            db.executescript(SCHEMA)
+            db.executescript(STUDY_SCHEMA)
 
     def _study(self, db: sqlite3.Connection, column: str, value: str) -> sqlite3.Row:
         db.row_factory = sqlite3.Row

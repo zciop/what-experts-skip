@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     # S is used until the technical test has decided. S makes one call, D makes three.
     detection_method: Literal["S", "D"] = "S"
     media_input: Literal["video", "frames"] = "video"
+    # Protection for a public server. The saved example keeps working after these are used up.
+    live_runs_per_day: int = Field(default=20, ge=0)
+    max_upload_mb: int = Field(default=500, ge=1)
+    # Delete tasks after this many days, except those with a test. 0 keeps them.
+    task_days: int = Field(default=0, ge=0)
 
     @property
     def has_api_key(self) -> bool:

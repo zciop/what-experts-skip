@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { ApiError, call, type Task } from './api'
+import { ApiError, call, type Status, type Task } from './api'
 import { useErrorText, useText } from './language'
 import { VideoPicker, videoPath, type Picked } from './VideoPicker'
 
-export function Register({ mock }: { mock: boolean }) {
+export function Register({ status }: { status: Status | null }) {
   const all = useText()
   const t = all.register
   const errorText = useErrorText()
@@ -36,8 +36,6 @@ export function Register({ mock }: { mock: boolean }) {
   }
 
   return (
-    <>
-      <p className="tagline">{t.tagline}</p>
       <form onSubmit={(event) => void submit(event)}>
         <div className="field">
           <label htmlFor="title">{t.title}</label>
@@ -74,7 +72,8 @@ export function Register({ mock }: { mock: boolean }) {
         </div>
         <VideoPicker onPick={setPicked} />
         <div className="notice">
-          <p>{mock ? t.consentMock : t.consentText}</p>
+          <p>{status && !status.api_key_set ? t.consentMock : t.consentText}</p>
+          {status && <p>{t.limits(status.max_upload_mb, status.task_days)}</p>}
           <label className="check">
             <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>{t.consent}</span>
@@ -86,6 +85,5 @@ export function Register({ mock }: { mock: boolean }) {
         </button>
         {busy && <p role="status">{t.wait}</p>}
       </form>
-    </>
   )
 }
