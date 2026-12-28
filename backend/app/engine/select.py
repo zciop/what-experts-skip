@@ -75,6 +75,7 @@ def to_candidates(
             object=d.object,
             action=d.action,
             question=d.question,
+            instruction=" ".join(d.instruction.split()),
             certainty=d.certainty,
             rank=rank,
         )

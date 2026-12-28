@@ -4,9 +4,9 @@ Finds the steps an expert's written instructions leave out. It compares the
 instructions with a video of the same task, asks the author about at most three
 missing actions, and adds only what the author approves.
 
-**Current state: early build.** You can run the server, a status page, the tests and a
-three-video check of what the model can see. Adding a manual or a video in the page and
-reviewing questions are not built yet. Detection results: not measured.
+**Current state: early build.** An author can add a manual and a video, answer the questions
+and approve changes. Without an API key the questions are made up and marked MOCK.
+Detection results: not measured.
 
 ## Requirements
 
@@ -41,6 +41,8 @@ npm run dev
 ```
 
 Open <http://localhost:5173>. The page starts in English and can be switched to Korean.
+
+After `npm run build` the backend also serves the page, so <http://localhost:8000> is enough.
 
 ## Check what the model can see
 
@@ -116,6 +118,14 @@ cd frontend
 npm ci
 npm test
 npm run build
+```
+
+The browser test registers a task, answers the questions and approves a change at desktop and
+phone size. It needs Chrome:
+
+```
+cd frontend
+npm run test:e2e
 ```
 
 On Windows, clone into a short path such as `C:\dev`. The build and ffmpeg fail when file
