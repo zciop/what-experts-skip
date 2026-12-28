@@ -1,14 +1,41 @@
 import sqlite3
-from typing import Annotated
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app.config import Settings
+from app import author
+from app.author import SettingsNow, get_settings
+from app.config import REPO_ROOT
 from app.db import connect
 from app.ffmpeg import ffmpeg_works
+from app.tasks import TaskError, Tasks
 
-app = FastAPI(title="What Experts Skip")
+FRONTEND = REPO_ROOT / "frontend" / "dist"
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = app.dependency_overrides.get(get_settings, get_settings)()
+    Tasks(settings.database_file).fail_interrupted()
+    yield
+
+
+app = FastAPI(title="What Experts Skip", lifespan=lifespan)
+app.include_router(author.router)
+
+
+@app.exception_handler(LookupError)
+def not_found(request: Request, error: LookupError) -> JSONResponse:
+    return JSONResponse({"detail": "not_found"}, 404)
+
+
+@app.exception_handler(TaskError)
+def refused(request: Request, error: TaskError) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, 409)
 
 
 class Status(BaseModel):
@@ -19,12 +46,8 @@ class Status(BaseModel):
     model: str
 
 
-def get_settings() -> Settings:
-    return Settings()
-
-
 @app.get("/api/status")
-def status(settings: Annotated[Settings, Depends(get_settings)]) -> Status:
+def status(settings: SettingsNow) -> Status:
     try:
         with connect(settings.database_file) as connection:
             connection.execute("SELECT 1")
@@ -37,3 +60,8 @@ def status(settings: Annotated[Settings, Depends(get_settings)]) -> Status:
         api_key_set=settings.has_api_key,
         model=settings.nebius_model,
     )
+
+
+# After "npm run build" one program serves the screens and the API.
+if FRONTEND.is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")

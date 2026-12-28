@@ -61,6 +61,8 @@ class Draft(BaseModel):
     impact: Level
     certainty: Level
     question: Annotated[str, Field(max_length=200), AfterValidator(_one_question)]
+    # A sentence the author can start from. It is never used without approval.
+    instruction: str = Field(default="", max_length=300)
 
 
 class Drafts(BaseModel):
@@ -99,6 +101,7 @@ class Candidate(BaseModel):
     object: str
     action: str
     question: str
+    instruction: str = ""
     certainty: Level
     rank: int
 

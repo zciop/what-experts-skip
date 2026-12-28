@@ -42,6 +42,21 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - run: uv sync --locked
+        working-directory: backend
+      # Uses the Chrome that is already on the runner.
+      - run: npm ci && npm run test:e2e
+        working-directory: frontend
+
   private-files:
     runs-on: ubuntu-latest
     timeout-minutes: 5

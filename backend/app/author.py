@@ -1,0 +1,152 @@
+"""Everything the author can do. The task id is a secret link, the guide id is for readers."""
+
+import secrets
+import tempfile
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
+from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
+
+from app.analysis import analyze
+from app.config import Settings
+from app.tasks import Change, Decision, Guide, TaskInput, Tasks, TaskView
+from app.video import MAX_DURATION_S, VideoError, inspect, prepare_clip, probe
+
+MAX_UPLOAD_BYTES = 500 * 1024 * 1024
+
+
+def get_settings() -> Settings:
+    return Settings()
+
+
+SettingsNow = Annotated[Settings, Depends(get_settings)]
+
+
+def get_tasks(settings: SettingsNow) -> Tasks:
+    return Tasks(settings.database_file)
+
+
+TasksNow = Annotated[Tasks, Depends(get_tasks)]
+router = APIRouter(prefix="/api")
+
+
+@router.post("/tasks", status_code=201)
+def create(new: TaskInput, tasks: TasksNow) -> TaskView:
+    return tasks.create(new)
+
+
+@router.get("/tasks/{task_id}")
+def read(task_id: str, tasks: TasksNow) -> TaskView:
+    return tasks.view(task_id)
+
+
+@router.delete("/tasks/{task_id}", status_code=204)
+def delete(task_id: str, tasks: TasksNow, settings: SettingsNow) -> None:
+    name = tasks.delete(task_id)
+    if name:
+        (settings.media_folder / name).unlink(missing_ok=True)
+
+
+def _convert(
+    settings: Settings, upload: Path, target: Path, start_s: float, length_s: float | None
+) -> float:
+    """Returns the length of the finished clip."""
+    whole = probe(upload, settings.ffmpeg_path)
+    if length_s is None and whole.duration_s > MAX_DURATION_S:
+        raise HTTPException(422, "video_too_long")
+    if start_s >= whole.duration_s:
+        raise HTTPException(422, "video_unreadable")
+    prepare_clip(
+        upload, target, start_s, length_s or MAX_DURATION_S, settings.ffmpeg_path, only_mp4=True
+    )
+    return inspect(target, settings.ffmpeg_path).duration_s
+
+
+@router.put("/tasks/{task_id}/video")
+async def upload_video(
+    task_id: str,
+    request: Request,
+    tasks: TasksNow,
+    settings: SettingsNow,
+    start_s: Annotated[float, Query(ge=0, allow_inf_nan=False)] = 0,
+    length_s: Annotated[float | None, Query(gt=0, le=MAX_DURATION_S)] = None,
+) -> TaskView:
+    """The body is the file itself. A long video needs length_s, chosen by the author."""
+    tasks.check_open(task_id)
+    media = settings.media_folder
+    media.mkdir(parents=True, exist_ok=True)
+    # A new name each time, so a video that is being played is never overwritten.
+    name = f"{secrets.token_hex(16)}.mp4"
+    with tempfile.TemporaryDirectory(dir=media, ignore_cleanup_errors=True) as folder:
+        upload = Path(folder) / "upload.mp4"
+        size = 0
+        with upload.open("wb") as file:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > MAX_UPLOAD_BYTES:
+                    raise HTTPException(413, "video_too_large")
+                file.write(chunk)
+        try:
+            duration_s = await run_in_threadpool(
+                _convert, settings, upload, media / name, start_s, length_s
+            )
+            old = tasks.set_video(task_id, name, duration_s)
+        except VideoError as error:
+            (media / name).unlink(missing_ok=True)
+            raise HTTPException(422, "video_unreadable") from error
+        except BaseException:
+            (media / name).unlink(missing_ok=True)
+            raise
+    if old:
+        (media / old).unlink(missing_ok=True)
+    return tasks.view(task_id)
+
+
+@router.get("/tasks/{task_id}/video")
+def task_video(task_id: str, tasks: TasksNow, settings: SettingsNow) -> FileResponse:
+    return FileResponse(settings.media_folder / tasks.video(task_id)[0], media_type="video/mp4")
+
+
+@router.post("/tasks/{task_id}/analyze", status_code=202)
+def start(
+    task_id: str, background: BackgroundTasks, tasks: TasksNow, settings: SettingsNow
+) -> TaskView:
+    tasks.start(task_id)
+    background.add_task(analyze, settings, task_id)
+    return tasks.view(task_id)
+
+
+@router.put("/tasks/{task_id}/answers/{candidate_id}")
+def answer(task_id: str, candidate_id: str, decision: Decision, tasks: TasksNow) -> TaskView:
+    return tasks.answer(task_id, candidate_id, decision)
+
+
+@router.put("/tasks/{task_id}/changes/{candidate_id}")
+def change(task_id: str, candidate_id: str, change: Change, tasks: TasksNow) -> TaskView:
+    return tasks.change(task_id, candidate_id, change)
+
+
+@router.post("/tasks/{task_id}/publish")
+def publish(task_id: str, tasks: TasksNow) -> TaskView:
+    return tasks.publish(task_id)
+
+
+class GuideView(Guide):
+    version: int
+    has_video: bool
+
+
+@router.get("/guides/{guide_id}")
+def guide(guide_id: str, tasks: TasksNow) -> GuideView:
+    content, version, video = tasks.guide(guide_id)
+    return GuideView(**content.model_dump(), version=version, has_video=bool(video))
+
+
+@router.get("/guides/{guide_id}/video")
+def guide_video(guide_id: str, tasks: TasksNow, settings: SettingsNow) -> FileResponse:
+    _, _, name = tasks.guide(guide_id)
+    if not name:
+        raise LookupError("video")
+    return FileResponse(settings.media_folder / name, media_type="video/mp4")

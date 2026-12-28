@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -23,6 +24,9 @@ class Settings(BaseSettings):
     model_context_tokens: int = Field(default=1_048_576, gt=0)
     database_path: Path = Path("data/app.sqlite3")
     ffmpeg_path: str = ""
+    # S is used until the technical test has decided. S makes one call, D makes three.
+    detection_method: Literal["S", "D"] = "S"
+    media_input: Literal["video", "frames"] = "video"
 
     @property
     def has_api_key(self) -> bool:
@@ -32,3 +36,7 @@ class Settings(BaseSettings):
     def database_file(self) -> Path:
         # Joining an absolute path replaces REPO_ROOT, so both forms work.
         return REPO_ROOT / self.database_path
+
+    @property
+    def media_folder(self) -> Path:
+        return self.database_file.parent / "media"
