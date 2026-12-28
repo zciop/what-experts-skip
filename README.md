@@ -4,9 +4,9 @@ Finds the steps an expert's written instructions leave out. It compares the
 instructions with a video of the same task, asks the author about at most three
 missing actions, and adds only what the author approves.
 
-**Current state: setup only.** You can run the server, a status page and the tests.
-Adding a manual or a video, calling the model and reviewing questions are not built yet.
-Detection results: not measured.
+**Current state: early build.** You can run the server, a status page, the tests and a
+three-video check of what the model can see. Adding a manual or a video in the page and
+reviewing questions are not built yet. Detection results: not measured.
 
 ## Requirements
 
@@ -15,7 +15,8 @@ Detection results: not measured.
 - [Node.js](https://nodejs.org/) 24
 
 You do not need to install ffmpeg. The backend uses the ffmpeg on your PATH, or a copy
-that is installed with its Python packages. No API key is needed for this stage.
+that is installed with its Python packages. Without an API key everything still runs, with
+made-up answers marked MOCK.
 
 ## Run it
 
@@ -41,6 +42,35 @@ npm run dev
 
 Open <http://localhost:5173>. The page starts in English and can be switched to Korean.
 
+## Check what the model can see
+
+Run this from the `what-experts-skip` folder:
+
+```
+uv run --project evals python -m evals.pilot
+```
+
+Without a key and videos it does a MOCK run, which only proves that the parts are connected.
+For a real run:
+
+1. Put your key in `.env` (see [Settings](#settings)).
+2. Create the folder `data/pilot/` and copy `evals/pilot/cases.example.json` there as
+   `cases.json`. Edit the expected actions and times.
+3. Put the three MP4 files, each two minutes or shorter, in the same folder.
+
+The videos are sent to Nebius Token Factory. Use only videos you have permission to send.
+The manual and the expected action are never sent.
+
+Then judge the answers next to the videos. The decision for the next step appears there:
+
+```
+uv run --project evals python -m evals.pilot review
+```
+
+The video itself is sent first. If the API refuses or ignores it, the program sends still
+images with time labels instead and records that. Use `--input video` or `--input frames` to
+choose one. Results, with the model's original answers, are saved in `evals/results/pilot/`.
+
 ## Run the tests
 
 Run each block from the `what-experts-skip` folder.
@@ -62,8 +92,8 @@ npm test
 npm run build
 ```
 
-On Windows, clone into a short path such as `C:\dev`. `npm run build` fails when file paths
-go over 260 characters.
+On Windows, clone into a short path such as `C:\dev`. The build and ffmpeg fail when file
+paths go over 260 characters.
 
 ## Settings
 

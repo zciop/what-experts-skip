@@ -4,16 +4,22 @@ version = "0.0.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "fastapi",
+  "httpx2",
   "imageio-ffmpeg",
   "pydantic-settings",
   "uvicorn",
 ]
 
 [dependency-groups]
-dev = ["httpx2", "pytest", "ruff"]
+dev = ["pytest", "ruff"]
 
-[tool.uv]
-package = false
+[build-system]
+requires = ["uv_build"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "app"
+module-root = ""
 
 [tool.pytest.ini_options]
 # Keep test files here: the shared system temp folder can be locked on Windows.

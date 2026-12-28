@@ -1,6 +1,6 @@
 import pytest
 
-from wes_evals.summary import NOT_MEASURED, summarize
+from evals.summary import NOT_MEASURED, summarize
 
 
 def test_no_results_is_not_measured():

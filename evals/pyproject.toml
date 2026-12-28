@@ -2,7 +2,7 @@
 name = "what-experts-skip-evals"
 version = "0.0.0"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = ["what-experts-skip-backend"]
 
 [dependency-groups]
 dev = ["pytest", "ruff"]
@@ -10,8 +10,13 @@ dev = ["pytest", "ruff"]
 [tool.uv]
 package = false
 
+[tool.uv.sources]
+what-experts-skip-backend = { path = "../backend", editable = true }
+
 [tool.pytest.ini_options]
-pythonpath = ["."]
+# Keep test files here: the shared system temp folder can be locked on Windows.
+addopts = "--basetemp=.pytest_tmp"
+pythonpath = [".."]
 testpaths = ["tests"]
 
 [tool.ruff]
@@ -19,3 +24,6 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "evals"]
