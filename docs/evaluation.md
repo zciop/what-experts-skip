@@ -36,6 +36,7 @@ If no method passes the second test either, the decision is `switch_project`. Th
 
 - One original recording belongs to one set only. Another camera angle of it counts as the same recording.
 - Set B is chosen and sealed before set A is scored. Its clips are not opened or edited before a retest.
+- Only a visible action that no other step names is deleted. Waiting and heating are never deleted.
 - A draft made by a tool is not used until a person confirms it.
 - Prompts, rules, model and answers may not change during a test. The program refuses to mix results.
 - The person who judges does not see which method asked. Times are shown only after all actions are judged, because the text-only method has none.

@@ -159,3 +159,40 @@ def test_windows_never_cut_through_a_step():
     # Each step runs into the next one, so only the whole recording is clean.
     steps = recording(count=5, gap=5)["steps"]
     assert {(first, last) for first, _, last in cc4d.windows(steps)} == {(0, 4)}
+
+
+@pytest.mark.parametrize(
+    ("raw", "clean"),
+    [
+        ("Pour-Pour 1 egg", "Pour 1 egg"),
+        ("Add-1/4 teaspoon salt to the bowl", "Add 1/4 teaspoon salt to the bowl"),
+        ("slicing-Continue slicing with floss", "Continue slicing with floss"),
+        ("remove-then carefully remove the liner", "Carefully remove the liner"),
+        ("Heat oil in a heavy-bottomed pan", "Heat oil in a heavy-bottomed pan"),
+    ],
+)
+def test_step_texts_read_like_a_manual(raw, clean):
+    assert cc4d._clean(raw) == clean
+
+
+def test_only_a_visible_action_that_is_said_once_is_deleted():
+    texts = ["Cut-Cut onion", "Allow-Allow to cool", "Add-1 egg", "Stir-Stir it", "Add-Add 1 egg"]
+    steps = [{"description": t} for t in texts]
+    assert not cc4d.can_be_deleted(steps, (0, 1, 2))
+    assert not cc4d.can_be_deleted(steps, (1, 2, 4))
+    assert cc4d.can_be_deleted(steps, (1, 2, 3))
+    assert cc4d.can_be_deleted(steps, (2, 3, 4))
+
+
+def test_a_recording_without_a_visible_action_is_used_only_for_a_complete_manual(tmp_path):
+    waiting = recording(count=3)
+    for step in waiting["steps"]:
+        step["description"] = "Allow-Allow to cool"
+    path = tmp_path / "steps.json"
+    data = {f"r{n}": recording() for n in range(2)} | {f"w{n}": waiting for n in range(2)}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    found, _ = cc4d.select(path, deleted=1, normal=1, dev=0, seed=1)
+    every = [*found.items, *found.reserved_b]
+    assert {i.recording_id[0] for i in every if i.kind == "deleted"} == {"r"}
+    with pytest.raises(ValueError, match="can be deleted"):
+        cc4d.select(path, deleted=2, normal=0, dev=0, seed=1)

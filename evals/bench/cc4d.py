@@ -2,6 +2,7 @@
 
 import json
 import random
+import re
 from pathlib import Path
 
 from app.video import MAX_DURATION_S
@@ -15,11 +16,31 @@ SOURCE = Source(
 )
 
 
+# Waiting and heating show no action that a question could be about.
+NO_ACTION = re.compile(
+    r"(wait|allow|let|cook|continue cooking|continue to microwave|microwave|heat|melt|boil|saute"
+    r"|simmer|stop|set aside|once the water has boiled)\b",
+    re.IGNORECASE,
+)
+
+
 def _clean(text: str) -> str:
-    """'Pour-Pour 1 egg' repeats its verb. Keep the sentence after the first dash."""
-    head, dash, rest = text.partition("-")
-    same = dash and rest.strip().casefold().startswith(head.strip().casefold())
-    return " ".join((rest if same else text).split())
+    """Texts start with their verb: 'Pour-Pour 1 egg', 'pour-Slowly pour it' or 'Add-1 egg'."""
+    head, dash, rest = (part.strip() for part in text.partition("-"))
+    if dash and re.search(rf"\b{re.escape(head)}\b", rest, re.IGNORECASE):
+        text = rest
+    elif dash and head.isalpha():
+        text = f"{head} {rest}"
+    text = " ".join(text.removeprefix("then ").split())
+    return text[:1].upper() + text[1:]
+
+
+def can_be_deleted(steps: list[dict], window: tuple[int, int, int]) -> bool:
+    """The action must be visible, and no other step of the clip may still say it."""
+    first, target, last = window
+    texts = [_clean(s["description"]).casefold() for s in steps[first : last + 1]]
+    answer = texts[target - first]
+    return not NO_ACTION.match(answer) and texts.count(answer) == 1
 
 
 def windows(steps: list[dict]) -> list[tuple[int, int, int]]:
@@ -67,12 +88,28 @@ def select(annotations: Path, deleted: int, normal: int, dev: int, seed: int) ->
         raise ValueError(f"{len(ids)} usable recordings, {need} needed")
     rng = random.Random(seed)
     rng.shuffle(ids)
+    good = {rid: [w for w in options[rid][1] if can_be_deleted(options[rid][0], w)] for rid in ids}
+
+    def take(kind: str) -> str:
+        """The next recording. Only a deletion needs an action that can be deleted."""
+        found = next((rid for rid in ids if kind == "normal" or good[rid]), None)
+        if found is None:
+            raise ValueError("too few recordings with an action that can be deleted")
+        ids.remove(found)
+        return found
+
     kinds = ["deleted"] * deleted + ["normal"] * normal
     manifest, drafts = Manifest(sources=[SOURCE]), []
     plan = [("A", k) for k in kinds] + [("dev", "deleted")] * dev
+    # Deletions are harder to fill, so they choose first.
+    chosen_b = {n: take(kind) for n, kind in enumerate(kinds) if kind == "deleted"}
+    chosen = {n: take(kind) for n, (_, kind) in enumerate(plan) if kind == "deleted"}
+    chosen |= {n: take(kind) for n, (_, kind) in enumerate(plan) if kind == "normal"}
+    chosen_b |= {n: take(kind) for n, kind in enumerate(kinds) if kind == "normal"}
     for number, (set_name, kind) in enumerate(plan, 1):
-        rid = ids.pop()
+        rid = chosen[number - 1]
         steps, found = options[rid]
+        found = good[rid] or found
         # Aim for a random place, or the answer would nearly always sit in the middle.
         aim = rng.random()
         first, target, last = min(found, key=lambda w: abs(_place(steps, w) - aim))
@@ -102,7 +139,8 @@ def select(annotations: Path, deleted: int, normal: int, dev: int, seed: int) ->
         texts = [_clean(s["description"]) for s in inside]
         drafts.append(Annotation(case_id=case_id, steps=texts, drafted_by="tool", **answer))
     manifest.reserved_b = [
-        Reserved(dataset=DATASET, recording_id=ids.pop(), kind=kind) for kind in kinds
+        Reserved(dataset=DATASET, recording_id=chosen_b[n], kind=kind)
+        for n, kind in enumerate(kinds)
     ]
     manifest.seal_b()
     return manifest, drafts
