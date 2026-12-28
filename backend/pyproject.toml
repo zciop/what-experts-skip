@@ -1,0 +1,28 @@
+[project]
+name = "what-experts-skip-backend"
+version = "0.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi",
+  "imageio-ffmpeg",
+  "pydantic-settings",
+  "uvicorn",
+]
+
+[dependency-groups]
+dev = ["httpx2", "pytest", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+# Keep test files here: the shared system temp folder can be locked on Windows.
+addopts = "--basetemp=.pytest_tmp"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

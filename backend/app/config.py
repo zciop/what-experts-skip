@@ -1,0 +1,30 @@
+from pathlib import Path
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    """Values come from the environment, then from .env at the repository root."""
+
+    model_config = SettingsConfigDict(
+        env_file=REPO_ROOT / ".env", extra="ignore", hide_input_in_errors=True
+    )
+
+    nebius_api_key: SecretStr = SecretStr("")
+    nebius_base_url: str = "https://api.tokenfactory.nebius.com/v1"
+    nebius_model: str = "nvidia/Nemotron-3.5-Super-VL"
+    cost_limit_usd: float = Field(default=5.0, ge=0, allow_inf_nan=False)
+    database_path: Path = Path("data/app.sqlite3")
+    ffmpeg_path: str = ""
+
+    @property
+    def has_api_key(self) -> bool:
+        return bool(self.nebius_api_key.get_secret_value().strip())
+
+    @property
+    def database_file(self) -> Path:
+        # Joining an absolute path replaces REPO_ROOT, so both forms work.
+        return REPO_ROOT / self.database_path
