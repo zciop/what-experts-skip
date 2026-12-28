@@ -85,6 +85,8 @@ The API returns tokens. Nothing says that it returns a cost, or how a video is c
 
 ## Stage 5
 
+- Only a visible action is deleted. Waiting, cooling and heating show nothing to ask about, so they are left out. So is an action that another step still names. This was decided on 2026-12-28, before any measurement.
+- A recording without such an action is used only for a complete manual. Leaving all of them out would leave 119 recordings of the 123 needed.
 - Answers are not used before a person confirms them. A person also marks whether each clip may be sent to an outside service.
 - One original recording belongs to one set, whatever the camera. Set B is only listed and sealed with a hash.
 - Judges do not see the method. Times appear only after all actions are judged, because the text-only method has none.
